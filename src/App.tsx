@@ -1,18 +1,20 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import { homeFor, isStaff, type Role } from './auth/roles'
-import Adjudication from './pages/Adjudication'
+const Adjudication = lazy(() => import('./pages/Adjudication'))
+const AhpPage = lazy(() => import('./pages/AhpPage'))
 import AppShell from './layout/AppShell'
-import EligibilityAdjudication from './pages/EligibilityAdjudication'
-import Codebook from './pages/Codebook'
-import CoderHome from './pages/CoderHome'
-import { ExpertHome } from './pages/Homes'
-import StaffHome from './pages/StaffHome'
-import SplitScreen from './pages/SplitScreen'
-import LabelHome from './pages/LabelHome'
-import LabelScreen from './pages/LabelScreen'
+const EligibilityAdjudication = lazy(() => import('./pages/EligibilityAdjudication'))
+const Codebook = lazy(() => import('./pages/Codebook'))
+const CoderHome = lazy(() => import('./pages/CoderHome'))
+const ExpertHome = lazy(() => import('./pages/Homes').then((m) => ({ default: m.ExpertHome })))
+const StaffHome = lazy(() => import('./pages/StaffHome'))
+const SplitScreen = lazy(() => import('./pages/SplitScreen'))
+const LabelHome = lazy(() => import('./pages/LabelHome'))
+const LabelScreen = lazy(() => import('./pages/LabelScreen'))
 import Login from './pages/Login'
-import TrainingView from './pages/TrainingView'
+const TrainingView = lazy(() => import('./pages/TrainingView'))
 
 function Splash({ children }: { children: string }) {
   return <p className="splash">{children}</p>
@@ -43,8 +45,10 @@ function Landing() {
 
 export default function App() {
   return (
+    <Suspense fallback={<Splash>Loading…</Splash>}>
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/ahp/:token" element={<AhpPage />} />
       <Route element={<Guard />}>
         <Route path="/codebook" element={<Codebook />} />
         <Route element={<AppShell />}>
@@ -70,5 +74,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Landing />} />
     </Routes>
+    </Suspense>
   )
 }

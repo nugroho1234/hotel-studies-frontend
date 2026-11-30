@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import {
+  ahpConsent, ahpFinishClass, ahpOpen, ahpSaveAnswer, ahpSaveProfile, ahpSetLanguage,
+  type AhpAnswerRow, type AhpLayout, type AhpState,
+} from '../ahp/api'
+import { CONSENT_VERSION, TEXT, type Lang, type Text } from '../ahp/content'
+import { CR_LIMIT, DIMS, matrixFromAnswers, priorities, type Dim } from '../ahp/math'
+
+type PairSpec = AhpLayout['classes'][string][number]
+const key = (c: number, i: string, j: string) => `${c}|${i}|${j}`
+
+/** Latest round of each pair wins (round 2 is the revision). */
+function current(rows: AhpAnswerRow[]): Record<string, AhpAnswerRow> {
+  const m: Record<string, AhpAnswerRow> = {}
+  for (const r of [...rows].sort((a, b) => a.round - b.round)) m[key(r.star_class, r.pair_i, r.pair_j)] = r
+  return m
+}
+
+export default function AhpPage() {
+  const { token = '' } = useParams()
+  const [state, setState] = useState<AhpState | null>(null)
+  const [err, setErr] = useState<'bad' | 'load' | null>(null)
+  const [lang, setLang] = useState<Lang>('id')
+  const [declined, setDeclined] = useState(false)
+  const [block, setBlock] = useState<{ cls: number; round: 1 | 2 } | null>(null)
+  const t = TEXT[lang]
+
+  const reload = useCallback(async () => {
+    try {
+      const s = await ahpOpen(token)
+      setState(s)
+      if (s.profile) setLang(s.profile.language)
+      setErr(null)
+    } catch (e) {
+      setErr(e instanceof Error && e.message.includes('invalid link') ? 'bad' : 'load')
+    }
+  }, [token])
+  useEffect(() => { void reload() }, [reload])
+
+  function switchLang(l: Lang) {
+    setLang(l)
+    if (state?.profile) void ahpSetLanguage(token, l).catch(() => {})
+  }
+
+  let body
+  if (err === 'bad') body = <p role="alert">{t.badLink}</p>
+  else if (err) body = <p role="alert">{t.saveError}</p>
+  else if (!state) body = <p>{t.loading}</p>
+  else if (declined) body = <p>{t.declined}</p>
+  else if (!state.profile) body = <Consent t={t} open={state.open} onAgree={async () => { const s = await ahpConsent(token, CONSENT_VERSION, lang); setState(s); setLang(s.profile?.language ?? lang) }} onDecline={() => setDeclined(true)} />
+  else if (!state.profile.profile_saved) body = <Profile t={t} open={state.open} onSave={async (p) => setState(await ahpSaveProfile(token, p))} />
+  else if (block) body = <Block key={`${block.cls}-${block.round}`} t={t} token={token} state={state} cls={block.cls} round={block.round} setState={setState}
+      onExit={() => setBlock(null)} onFinished={(s, due) => { setState(s); setBlock(due ? { cls: block.cls, round: 2 } : null) }} />
+  else body = <Home t={t} state={state} onOpen={(cls, round) => setBlock({ cls, round })} />
+
+  return (
+    <main className="ahp">
+      <header className="ahp-top">
+        <h1>{t.title}</h1>
+        <div role="group" aria-label={t.language} className="ahp-lang">
+          {(['id', 'en'] as const).map((l) => (
+            <button key={l} className={`btn${lang === l ? ' primary' : ''}`} aria-pressed={lang === l} onClick={() => switchLang(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+      </header>
+      {state && !state.open && !declined && <p role="status" className="ahp-note">{t.closed}</p>}
+      {body}
+    </main>
+  )
+}
+
+function Consent({ t, open, onAgree, onDecline }: { t: Text; open: boolean; onAgree: () => Promise<void>; onDecline: () => void }) {
+  const [ok, setOk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState(false)
+  return (
+    <section>
+      <h2>{t.consentTitle}</h2>
+      {t.consent.map((s) => (
+        <div key={s.h} className="ahp-sec">
+          <h3>{s.h}</h3>
+          {s.p && <p>{s.p}</p>}
+          {s.ul && <ul>{s.ul.map((x) => <li key={x}>{x}</li>)}</ul>}
+        </div>
+      ))}
+      <label className="ahp-tick"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> <span>{t.tick}</span></label>
+      <div className="ahp-actions">
+        <button className="btn primary" disabled={!ok || busy || !open} onClick={async () => { setBusy(true); setFail(false); try { await onAgree() } catch { setFail(true); setBusy(false) } }}>{t.agree}</button>
+        <button className="btn" onClick={onDecline}>{t.decline}</button>
+      </div>
+      {fail && <p role="alert">{t.saveError}</p>}
+    </section>
+  )
+}
+
+function Profile({ t, open, onSave }: { t: Text; open: boolean; onSave: (p: { role: string; years: number; ownClass: number | null; fam: [number, number, number] }) => Promise<void> }) {
+  const [role, setRole] = useState('')
+  const [years, setYears] = useState('')
+  const [own, setOwn] = useState('')
+  const [fam, setFam] = useState<(number | null)[]>([null, null, null])
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState(false)
+  const ready = role && years !== '' && Number(years) >= 0 && fam.every((x) => x !== null)
+  return (
+    <section>
+      <h2>{t.profileTitle}</h2>
+      <fieldset><legend>{t.role}</legend>
+        {(['manager', 'academic'] as const).map((r) => (
+          <label key={r} className="ahp-opt"><input type="radio" name="role" checked={role === r} onChange={() => setRole(r)} /> {t.roles[r]}</label>
+        ))}
+      </fieldset>
+      <label className="ahp-field">{t.years}<input type="number" min={0} max={70} inputMode="numeric" value={years} onChange={(e) => setYears(e.target.value)} /></label>
+      <label className="ahp-field">{t.ownClass}
+        <select value={own} onChange={(e) => setOwn(e.target.value)}>
+          <option value="">{t.ownClassNone}</option>
+          {[3, 4, 5].map((n) => <option key={n} value={n}>{t.star(n)}</option>)}
+        </select>
+      </label>
+      {[3, 4, 5].map((n, k) => (
+        <fieldset key={n}><legend>{t.familiarity(n)}</legend>
+          <div className="ahp-likert">{[1, 2, 3, 4, 5].map((v) => (
+            <label key={v} className="ahp-opt"><input type="radio" name={`fam${n}`} checked={fam[k] === v} onChange={() => setFam(fam.map((x, i) => (i === k ? v : x)))} /> {v}</label>
+          ))}</div>
+        </fieldset>
+      ))}
+      <div className="ahp-actions">
+        <button className="btn primary" disabled={!ready || busy || !open} onClick={async () => {
+          setBusy(true); setFail(false)
+          try { await onSave({ role, years: Number(years), ownClass: own ? Number(own) : null, fam: fam as [number, number, number] }) } catch { setFail(true); setBusy(false) }
+        }}>{t.save}</button>
+      </div>
+      {fail && <p role="alert">{t.saveError}</p>}
+    </section>
+  )
+}
+
+function Home({ t, state, onOpen }: { t: Text; state: AhpState; onOpen: (cls: number, round: 1 | 2) => void }) {
+  const cur = useMemo(() => current(state.answers), [state.answers])
+  const rows = state.layout.block_order.map((cls) => {
+    const st = state.status.find((s) => s.star_class === cls)
+    const n = state.layout.classes[String(cls)].filter((p) => cur[key(cls, p.pair[0], p.pair[1])]).length
+    const revise = !!st && st.cr_first > CR_LIMIT && !st.revised
+    return { cls, done: !!st && !revise, revise, n }
+  })
+  const all = rows.every((r) => r.done)
+  return (
+    <section>
+      {all ? <><h2>{t.thanksTitle}</h2><p>{t.thanksText}</p></> : <><h2>{t.homeTitle}</h2><p>{t.homeIntro}</p></>}
+      <ul className="ahp-blocks">
+        {rows.map((r, k) => (
+          <li key={r.cls}>
+            <div><strong>{k + 1}. {t.block(r.cls)}</strong><br /><span className="ahp-soft">{r.done ? t.done : r.revise ? t.reviseTitle : r.n ? t.inProgress(r.n) : t.notStarted}</span></div>
+            {!r.done && <button className="btn primary" disabled={!state.open} onClick={() => onOpen(r.cls, r.revise ? 2 : 1)}>{r.revise ? t.next : r.n ? t.resume : t.start}</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
+  t: Text; token: string; state: AhpState; cls: number; round: 1 | 2; setState: (s: AhpState) => void
+  onExit: () => void; onFinished: (s: AhpState, due: boolean) => void
+}) {
+  const pairs = state.layout.classes[String(cls)]
+  const cur = useMemo(() => current(state.answers), [state.answers])
+  const firstOpen = round === 2 ? 0 : Math.max(0, pairs.findIndex((p) => !cur[key(cls, p.pair[0], p.pair[1])]))
+  const [idx, setIdx] = useState(firstOpen < 0 ? 0 : firstOpen)
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState(false)
+  const p = pairs[idx]
+  const stored = cur[key(cls, p.pair[0], p.pair[1])]
+
+  // Answers show at once and are saved in the background, so a tap never waits for the network. `unsaved` holds the latest value of each pair until the
+  // server has it; `running` stops two saves of one pair from overtaking each other. Finishing the block waits for everything to be saved.
+  const unsaved = useRef(new Map<string, { pair_i: Dim; pair_j: Dim; favours: string; intensity: number }>())
+  const running = useRef(new Map<string, Promise<void>>())
+  const sync = useCallback((k: string): Promise<void> => {
+    const inflight = running.current.get(k)
+    if (inflight) return inflight
+    const loop = (async () => {
+      let tries = 0
+      while (unsaved.current.has(k)) {
+        const v = unsaved.current.get(k)!
+        try {
+          await ahpSaveAnswer(token, cls, v, round)
+          if (unsaved.current.get(k) === v) unsaved.current.delete(k)
+          tries = 0
+        } catch {
+          if (++tries >= 3) { setFail(true); break }
+          await new Promise((r) => setTimeout(r, 400 * tries))
+        }
+      }
+    })().finally(() => running.current.delete(k))
+    running.current.set(k, loop)
+    return loop
+  }, [token, cls, round])
+  const flush = useCallback(async () => {
+    for (const k of [...unsaved.current.keys()]) void sync(k)
+    await Promise.all([...running.current.values()])
+    return unsaved.current.size === 0
+  }, [sync])
+
+  function save(favours: 'i' | 'j' | 'equal', intensity: number, at = p) {
+    setFail(false)
+    const row = { pair_i: at.pair[0], pair_j: at.pair[1], favours, intensity }
+    setState({ ...state, answers: [...state.answers.filter((a) => !(a.star_class === cls && a.pair_i === row.pair_i && a.pair_j === row.pair_j && a.round === round)), { ...row, star_class: cls, round }] })
+    const k = `${row.pair_i}|${row.pair_j}`
+    unsaved.current.set(k, row)
+    void sync(k)
+  }
+
+  async function next() {
+    // in the revision every pair is saved again in round 2, changed or not
+    const hasRound = state.answers.some((a) => a.star_class === cls && a.pair_i === p.pair[0] && a.pair_j === p.pair[1] && a.round === round)
+    if (round === 2 && !hasRound && stored) save(stored.favours, stored.intensity)
+    if (idx < pairs.length - 1) { setIdx(idx + 1); return }
+    setBusy(true)
+    try {
+      if (!(await flush())) throw new Error('unsaved')
+      const answers = pairs.map((q) => cur[key(cls, q.pair[0], q.pair[1])])
+      const { cr } = priorities(matrixFromAnswers(answers))
+      const { due_revision, ...fresh } = await ahpFinishClass(token, cls, cr)
+      onFinished(fresh, due_revision)
+      return
+    } catch { setFail(true) }
+    setBusy(false)
+  }
+
+  return (
+    <section>
+      <button className="btn quiet" onClick={onExit}>← {t.homeTitle}</button>
+      {round === 2 && idx === 0 && <div className="ahp-note"><strong>{t.reviseTitle}</strong><p>{t.reviseText}</p></div>}
+      <p className="ahp-soft">{t.block(cls)} · {t.pairOf(idx + 1, pairs.length)}</p>
+      <h2>{t.question(cls)}</h2>
+      <PairScreen key={`${cls}-${idx}-${round}`} t={t} spec={p} stored={stored} onPick={(f, n) => save(f, n)} />
+      {fail && <p role="alert">{t.saveError} <button className="btn quiet" onClick={() => { setFail(false); void flush().then((ok) => !ok && setFail(true)) }}>{t.retry}</button></p>}
+      <div className="ahp-actions">
+        <button className="btn" disabled={idx === 0 || busy} onClick={() => setIdx(idx - 1)}>{t.back}</button>
+        <button className="btn primary" disabled={!stored || busy} onClick={next}>{idx === pairs.length - 1 ? t.finishBlock : t.next}</button>
+      </div>
+      <details className="ahp-defs"><summary>{t.definitionsTitle}</summary>
+        <dl>{DIMS.map((d) => <div key={d}><dt>{t.dims[d].name}</dt><dd>{t.dims[d].def}</dd></div>)}</dl>
+      </details>
+    </section>
+  )
+}
+
+/** Left/right cards, a side choice, then the 2-9 strength. Saves when the choice is complete. */
+function PairScreen({ t, spec, stored, onPick }: { t: Text; spec: PairSpec; stored: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void }) {
+  const left = spec.left
+  const right: Dim = spec.pair[0] === left ? spec.pair[1] : spec.pair[0]
+  const initialSide = !stored ? null : stored.favours === 'equal' ? 'eq' : (stored.favours === 'i' ? stored.pair_i : stored.pair_j) === left ? 'left' : 'right'
+  const [side, setSide] = useState<'left' | 'right' | 'eq' | null>(initialSide)
+  const [n, setN] = useState<number | null>(stored && stored.favours !== 'equal' ? stored.intensity : null)
+  const fav = (s: 'left' | 'right') => ((s === 'left' ? left : right) === spec.pair[0] ? 'i' : 'j') as 'i' | 'j'
+  const name = (d: Dim) => t.dims[d].name
+  return (
+    <div className="ahp-pair">
+      <div className="ahp-cards">
+        <div className="ahp-card"><strong>{name(left)}</strong><span>{t.dims[left].def}</span></div>
+        <div className="ahp-vs" aria-hidden="true">vs</div>
+        <div className="ahp-card"><strong>{name(right)}</strong><span>{t.dims[right].def}</span></div>
+      </div>
+      <div className="ahp-sides" role="radiogroup">
+        <button role="radio" aria-checked={side === 'left'} className={`btn${side === 'left' ? ' primary' : ''}`} onClick={() => { setSide('left'); setN(null) }}>{t.moreImportant(name(left))}</button>
+        <button role="radio" aria-checked={side === 'eq'} className={`btn${side === 'eq' ? ' primary' : ''}`} onClick={() => { setSide('eq'); setN(null); void onPick('equal', 1) }}>{t.equal}</button>
+        <button role="radio" aria-checked={side === 'right'} className={`btn${side === 'right' ? ' primary' : ''}`} onClick={() => { setSide('right'); setN(null) }}>{t.moreImportant(name(right))}</button>
+      </div>
+      {(side === 'left' || side === 'right') && (
+        <div>
+          <p className="ahp-soft">{t.howMuch}</p>
+          <div className="ahp-strength" role="radiogroup" aria-label={t.howMuch}>
+            {[2, 3, 4, 5, 6, 7, 8, 9].map((v) => (
+              <button key={v} role="radio" aria-checked={n === v} aria-label={`${v}: ${t.scale[v]}`} className={`btn${n === v ? ' primary' : ''}`}
+                onClick={() => { setN(v); void onPick(fav(side), v) }}>{v}</button>
+            ))}
+          </div>
+          <p className="ahp-soft" aria-live="polite">{n ? t.scale[n] : ''}</p>
+        </div>
+      )}
+    </div>
+  )
+}

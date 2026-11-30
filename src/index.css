@@ -281,3 +281,43 @@ mark.m5 { background: var(--m5); }
 .elig-rule .check { margin: 0; }
 .elig-rule .btn { align-self: flex-start; }
 @media (max-width: 52rem) { .elig-card { grid-template-columns: 1fr; } .elig-read { border-right: 0; border-bottom: 1px solid var(--line); } }
+
+/* AHP expert questionnaire (public page, no sign-in) */
+.ahp { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+.ahp-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.ahp-lang { display: flex; gap: 0.4rem; }
+.ahp-lang .btn { padding: 0.5em 0.9em; min-height: 2.75rem; min-width: 2.75rem; }
+.ahp h3 { font-size: 1.05rem; margin: 1.2em 0 0.3em; }
+.ahp-sec p, .ahp-sec ul { margin: 0 0 0.4em; }
+.ahp-note { background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; margin: 1rem 0; }
+.ahp-soft { color: var(--ink-soft); margin: 0 0 0.6em; }
+.ahp-tick { display: flex; gap: 0.8rem; align-items: flex-start; margin: 1.4rem 0 1rem; padding: 0.6rem 0; min-height: 2.75rem; }
+.ahp-tick input { margin-top: 0.1em; width: 1.5rem; height: 1.5rem; flex: none; }
+.ahp-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; margin: 1.2rem 0; }
+.ahp fieldset { border: 1.5px solid var(--line); border-radius: 8px; margin: 1rem 0; padding: 0.6rem 1rem 0.9rem; }
+.ahp legend { font-weight: 700; padding: 0 0 0.5rem; float: left; width: 100%; }   /* a long question stays inside the box instead of cutting its border */
+.ahp legend + * { clear: both; }
+.ahp-opt { display: inline-flex; gap: 0.5rem; align-items: center; margin-right: 0.6rem; min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.5rem; }
+.ahp-opt input { width: 1.4rem; height: 1.4rem; }
+.ahp-field { display: grid; gap: 0.3rem; margin: 1rem 0; font-weight: 700; }
+.ahp-field input, .ahp-field select { font: 400 1rem var(--ui); padding: 0.6em; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; max-width: 22rem; }
+.ahp-blocks { list-style: none; padding: 0; margin: 1.2rem 0; display: grid; gap: 0.8rem; }
+.ahp-blocks li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; }
+.ahp-cards { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.6rem; align-items: stretch; margin: 1rem 0; }
+.ahp-card { background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0.8rem; display: grid; gap: 0.3rem; align-content: start; font-size: 0.95rem; }
+.ahp-card strong { font-size: 1.15rem; }
+.ahp-vs { align-self: center; color: var(--ink-soft); font-weight: 700; }
+.ahp-sides { display: grid; gap: 0.6rem; grid-template-columns: repeat(3, 1fr); }
+.ahp-sides .btn { line-height: 1.25; padding: 0.8em 0.5em; }
+.ahp-strength { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.4rem; }
+.ahp-strength .btn { padding: 0.8em 0; min-height: 2.75rem; }
+.ahp-defs { margin-top: 1.5rem; }
+.ahp-defs summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; }
+.ahp-defs dt { font-weight: 700; margin-top: 0.6rem; }
+.ahp-defs dd { margin: 0; color: var(--ink-soft); }
+@media (max-width: 34rem) {
+  .ahp-cards { grid-template-columns: 1fr; }
+  .ahp-vs { justify-self: center; }
+  .ahp-sides { grid-template-columns: 1fr; }
+  .ahp-strength { grid-template-columns: repeat(4, 1fr); }
+}
