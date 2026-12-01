@@ -102,3 +102,35 @@ export function priorities(A: number[][]): { weights: number[]; lambdaMax: numbe
   const ci = (lambda - n) / (n - 1)
   return { weights: w, lambdaMax: lambda, ci, cr: ci / RANDOM_INDEX }
 }
+
+/** The dimension an answer favours, or null for an equal answer (equal answers are ignored by the direction check). */
+const winnerOf = (a: Answer): [Dim, Dim] | null => (a.favours === 'equal' ? null : a.favours === 'i' ? [a.pair_i, a.pair_j] : [a.pair_j, a.pair_i])
+
+/**
+ * Triads of three dimensions that the answer to `pair` turns into a loop. The new answer says w > l; the other two answers say l > k and k > w, so
+ * together they imply l > k > w and the new answer reverses it. All three pairs must be answered and none may be equal. Returns the triad (layout
+ * order) and the order the earlier answers imply.
+ */
+export function directionLoops(answers: Answer[], pair: [Dim, Dim]): { triad: string; order: [Dim, Dim, Dim] }[] {
+  const win = (x: Dim, y: Dim) => {
+    const a = answers.find((r) => (r.pair_i === x && r.pair_j === y) || (r.pair_i === y && r.pair_j === x))
+    return a ? winnerOf(a) : null
+  }
+  const mine = win(pair[0], pair[1])
+  if (!mine) return []
+  const [w, l] = mine
+  return DIMS.filter((k) => k !== w && k !== l).flatMap((k) => {
+    const lk = win(l, k)
+    const kw = win(k, w)
+    if (!lk || !kw || lk[0] !== l || kw[0] !== k) return []
+    const triad = [w, l, k].sort((p, q) => DIMS.indexOf(p) - DIMS.indexOf(q)).join('-')
+    return [{ triad, order: [l, k, w] as [Dim, Dim, Dim] }]
+  })
+}
+
+/** The loops that have not had their note yet; marks them as shown, so a triad gets its note once. */
+export function newDirectionNotes(answers: Answer[], pair: [Dim, Dim], shown: Set<string>) {
+  const fresh = directionLoops(answers, pair).filter((l) => !shown.has(l.triad))
+  fresh.forEach((l) => shown.add(l.triad))
+  return fresh
+}

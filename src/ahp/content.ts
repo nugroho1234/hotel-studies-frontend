@@ -58,6 +58,9 @@ export type Text = {
   sendReview: string
   reviewLeft: (n: number) => string
   scaleBetween: string
+  echo: (winner: string, loser: string, n: number) => string
+  echoEqual: (a: string, b: string) => string
+  directionNote: (a: string, b: string, c: string) => string
   tapAnswer: string
   back: string
   next: string
@@ -92,6 +95,9 @@ const dimsEn: Text['dims'] = {
 }
 
 const scaleId: Record<number, string> = { 1: 'Sama penting', 2: 'Di antara sama dan cukup', 3: 'Cukup lebih penting', 4: 'Di antara cukup dan kuat', 5: 'Kuat lebih penting', 6: 'Di antara kuat dan sangat kuat', 7: 'Sangat kuat lebih penting', 8: 'Di antara sangat kuat dan mutlak', 9: 'Mutlak lebih penting' }
+/** Saaty's verbal labels as adverbs for the echo sentence; 2, 4, 6, 8 are "between [lower] and [higher]". */
+export const advEn: Record<number, string> = { 2: 'between equally and moderately', 3: 'moderately', 4: 'between moderately and strongly', 5: 'strongly', 6: 'between strongly and very strongly', 7: 'very strongly', 8: 'between very strongly and extremely', 9: 'extremely' }
+export const advId: Record<number, string> = { 2: 'di antara sama dan cukup', 3: 'cukup', 4: 'di antara cukup dan kuat', 5: 'kuat', 6: 'di antara kuat dan sangat kuat', 7: 'sangat kuat', 8: 'di antara sangat kuat dan mutlak', 9: 'mutlak' }
 const scaleEn: Record<number, string> = { 1: 'Equally important', 2: 'Between equal and moderately', 3: 'Moderately more important', 4: 'Between moderately and strongly', 5: 'Strongly more important', 6: 'Between strongly and very strongly', 7: 'Very strongly more important', 8: 'Between very strongly and extremely', 9: 'Extremely more important' }
 
 export const TEXT: Record<Lang, Text> = {
@@ -125,6 +131,9 @@ export const TEXT: Record<Lang, Text> = {
     definitionsTitle: 'Arti kelima dimensi', dims: dimsId, moreImportant: (name) => `${name} lebih penting`, equal: 'Sama penting',
     howMuch: 'Seberapa lebih penting?',
     scale: scaleId,
+    echo: (w, l, n) => `Jawaban Bapak/Ibu: ${w} ${advId[n]} lebih penting daripada ${l}.`,
+    echoEqual: (a, b) => `Jawaban Bapak/Ibu: ${a} dan ${b} sama penting.`,
+    directionNote: (a, b, c) => `Jawaban ini membalik urutan yang tersirat dari jawaban Bapak/Ibu sebelumnya (${a} > ${b} > ${c}). Apakah itu yang Bapak/Ibu maksudkan?`,
     scaleTitle: 'Skala Saaty 1–9',
     conflictIntro: 'Jawaban-jawaban ini kurang sejalan:', thisAnswer: 'Jawaban yang ditinjau:', weakIntro: 'Jawaban ini kurang sejalan dengan jawaban Bapak/Ibu yang lain.', suggestLine: (x) => `Jawaban Bapak/Ibu yang lain menunjukkan sekitar ${x}. Bapak/Ibu dapat mengubah jawaban ini atau membiarkannya.`,
     beyondScale: (x, y, z, a, b) => `${x} > ${y} (${a}) dan ${y} > ${z} (${b}) bersama-sama berarti ${x} seharusnya lebih dari 9 kali ${z}, yang tidak dapat ditunjukkan oleh skala. Mohon buat salah satunya lebih kecil.`,
@@ -168,6 +177,9 @@ export const TEXT: Record<Lang, Text> = {
     definitionsTitle: 'What the five dimensions mean', dims: dimsEn, moreImportant: (name) => `${name} is more important`, equal: 'Equally important',
     howMuch: 'How much more important?',
     scale: scaleEn,
+    echo: (w, l, n) => `You said: ${w} is ${advEn[n]} more important than ${l}.`,
+    echoEqual: (a, b) => `You said: ${a} and ${b} are equally important.`,
+    directionNote: (a, b, c) => `This reverses the order your earlier answers imply (${a} > ${b} > ${c}). Is that what you meant?`,
     scaleTitle: 'Saaty’s 1–9 scale',
     conflictIntro: 'These answers do not fit together:', thisAnswer: 'Answer under review:', weakIntro: 'This answer does not fit well with your other answers.', suggestLine: (x) => `Your other answers suggest about ${x}. You can change your answer or keep it.`,
     beyondScale: (x, y, z, a, b) => `${x} > ${y} (${a}) and ${y} > ${z} (${b}) together mean ${x} should be more than 9 times ${z}, which the scale can't show. Please make one of these smaller.`,

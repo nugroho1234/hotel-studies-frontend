@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
-  ahpConsent, ahpFinishClass, ahpOpen, ahpSaveAnswer, ahpSaveProfile, ahpSetLanguage,
+  ahpConsent, ahpFinishClass, ahpLogDirectionNote, ahpOpen, ahpSaveAnswer, ahpSaveProfile, ahpSetLanguage,
   type AhpAnswerRow, type AhpLayout, type AhpState,
 } from '../ahp/api'
 import { CONSENT_VERSION, TEXT, type Lang, type Text } from '../ahp/content'
-import { CR_LIMIT, DIMS, answersToReview, matrixFromAnswers, priorities, suggestion, type Dim } from '../ahp/math'
+import { CR_LIMIT, DIMS, answersToReview, directionLoops, newDirectionNotes, matrixFromAnswers, priorities, suggestion, type Dim } from '../ahp/math'
+import type { Answer } from '../ahp/math'
 import { explain } from '../ahp/explain'
 
 type PairSpec = AhpLayout['classes'][string][number]
@@ -176,6 +177,8 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
   const [idx, setIdx] = useState(firstOpen < 0 ? 0 : firstOpen)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState(false)
+  const [noted, setNoted] = useState<Record<number, string[]>>({}) // direction notes shown on each question (triads)
+  const shown = useRef(new Set<string>()) // each triad gets its note once
   const p = pairs[idx]
   const stored = cur[key(cls, p.pair[0], p.pair[1])]
 
@@ -216,6 +219,13 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
     const k = `${row.pair_i}|${row.pair_j}`
     unsaved.current.set(k, row)
     void sync(k)
+    if (round === 1) {
+      // reversed ordering only (size of the numbers is left to the review page); informational, never blocks
+      const rows = allPairs.flatMap((q) => { const r = q.pair[0] === row.pair_i && q.pair[1] === row.pair_j ? row : cur[key(cls, q.pair[0], q.pair[1])]; return r ? [r as Answer] : [] })
+      const fresh = newDirectionNotes(rows, at.pair, shown.current)
+      fresh.forEach((l) => { void ahpLogDirectionNote(token, cls, l.triad, at.pair.join('-'), favours, intensity).catch(() => {}) })
+      if (fresh.length) setNoted((n) => ({ ...n, [idx]: [...(n[idx] ?? []), ...fresh.map((l) => l.triad)] }))
+    }
   }
 
   async function next() {
@@ -273,6 +283,7 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
       <div className="ahp-prog" aria-hidden="true">{pairs.map((q, k) => <i key={k} className={cur[key(cls, q.pair[0], q.pair[1])] ? (k === idx ? 'now done' : 'done') : k === idx ? 'now' : ''} />)}</div>
       <h2>{t.question(cls)}</h2>
       <PairScreen key={`${cls}-${idx}-${round}`} t={t} spec={p} stored={stored} onPick={(f, n) => save(f, n)} />
+      {round === 1 && directionLoops(allPairs.flatMap((q) => { const r = cur[key(cls, q.pair[0], q.pair[1])]; return r ? [r as Answer] : [] }), p.pair).filter((l) => noted[idx]?.includes(l.triad)).map((l) => <p key={l.triad} className="ahp-note" role="status">{t.directionNote(t.dims[l.order[0]].name, t.dims[l.order[1]].name, t.dims[l.order[2]].name)}</p>)}
       {fail && <p role="alert">{t.saveError} <button className="btn quiet" onClick={() => { setFail(false); void flush().then((ok) => !ok && setFail(true)) }}>{t.retry}</button></p>}
       <div className="ahp-actions">
         <button className="btn" disabled={idx === 0 || busy} onClick={() => setIdx(idx - 1)}>{t.back}</button>
@@ -302,7 +313,7 @@ function PairScreen({ t, spec, stored, onPick, compact }: { t: Text; spec: PairS
   const grow = (side: 'left' | 'right') => (pick && pick.side === side ? 1 + (pick.n - 1) * 0.4 : 1)
   const L = [9, 8, 7, 6, 5, 4, 3, 2]
   const R = [2, 3, 4, 5, 6, 7, 8, 9]
-  const summary = !pick ? t.tapAnswer : pick.side === 'eq' ? `${t.scale[1]} (1)` : `${t.moreImportant(name(pick.side === 'left' ? left : right))}: ${t.scale[pick.n]} (${pick.n})`
+  const summary = !pick ? t.tapAnswer : pick.side === 'eq' ? t.echoEqual(name(left), name(right)) : pick.side === 'left' ? t.echo(name(left), name(right), pick.n) : t.echo(name(right), name(left), pick.n)
   return (
     <div className="ahp-pair">
       <div className="ahp-tiles">
