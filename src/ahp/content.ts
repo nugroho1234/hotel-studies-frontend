@@ -45,7 +45,11 @@ export type Text = {
   scaleTitle: string
   conflictIntro: string
   thisAnswer: string
-  impliedIntro: string
+  weakIntro: string
+  suggestLine: (x: string) => string
+  beyondScale: (x: string, y: string, z: string, a: number, b: number) => string
+  fitTogether: string
+  allAnswersNote: string
   judgeMore: (win: string, lose: string, n: number) => string
   judgeEqual: (a: string, b: string) => string
   keepAsIs: string
@@ -122,7 +126,10 @@ export const TEXT: Record<Lang, Text> = {
     howMuch: 'Seberapa lebih penting?',
     scale: scaleId,
     scaleTitle: 'Skala Saaty 1–9',
-    conflictIntro: 'Jawaban-jawaban ini kurang sejalan:', thisAnswer: 'Jawaban yang ditinjau:', impliedIntro: 'Menurut dua jawaban pertama, seharusnya',
+    conflictIntro: 'Jawaban-jawaban ini kurang sejalan:', thisAnswer: 'Jawaban yang ditinjau:', weakIntro: 'Jawaban ini kurang sejalan dengan jawaban Bapak/Ibu yang lain.', suggestLine: (x) => `Jawaban Bapak/Ibu yang lain menunjukkan sekitar ${x}. Bapak/Ibu dapat mengubah jawaban ini atau membiarkannya.`,
+    beyondScale: (x, y, z, a, b) => `${x} > ${y} (${a}) dan ${y} > ${z} (${b}) bersama-sama berarti ${x} seharusnya lebih dari 9 kali ${z}, yang tidak dapat ditunjukkan oleh skala. Mohon buat salah satunya lebih kecil.`,
+    fitTogether: 'Jawaban Bapak/Ibu sebaiknya saling sejalan: jika A tiga kali lebih penting daripada B, dan B tiga kali lebih penting daripada C, maka A sebaiknya sekitar sembilan kali lebih penting daripada C.',
+    allAnswersNote: 'Jawaban yang disorot perlu ditinjau. Jawaban lainnya juga boleh diubah.',
     judgeMore: (w, l, n) => `${w} lebih penting daripada ${l} (skala ${n})`, judgeEqual: (a, b) => `${a} dan ${b}: sama penting (skala 1)`,
     keepAsIs: 'Biarkan seperti ini', kept: 'Dibiarkan', changed: 'Diubah', sendReview: 'Kirim tinjauan', reviewLeft: (n) => `Masih ${n} jawaban belum Bapak/Ibu pilih (ubah atau biarkan).`, scaleBetween: '2, 4, 6, 8 = nilai di antaranya', tapAnswer: 'Pilih satu angka pada skala di atas.',
     back: 'Kembali', next: 'Lanjut', finishBlock: 'Selesaikan bagian ini',
@@ -162,7 +169,10 @@ export const TEXT: Record<Lang, Text> = {
     howMuch: 'How much more important?',
     scale: scaleEn,
     scaleTitle: 'Saaty’s 1–9 scale',
-    conflictIntro: 'These answers do not fit together:', thisAnswer: 'Answer under review:', impliedIntro: 'According to the first two answers, it should be',
+    conflictIntro: 'These answers do not fit together:', thisAnswer: 'Answer under review:', weakIntro: 'This answer does not fit well with your other answers.', suggestLine: (x) => `Your other answers suggest about ${x}. You can change your answer or keep it.`,
+    beyondScale: (x, y, z, a, b) => `${x} > ${y} (${a}) and ${y} > ${z} (${b}) together mean ${x} should be more than 9 times ${z}, which the scale can't show. Please make one of these smaller.`,
+    fitTogether: 'Your answers should fit together: if A is 3 times as important as B, and B is 3 times as important as C, then A should be about 9 times as important as C.',
+    allAnswersNote: 'The highlighted answers need a second look. You may change the others too.',
     judgeMore: (w, l, n) => `${w} is more important than ${l} (scale ${n})`, judgeEqual: (a, b) => `${a} and ${b}: equally important (scale 1)`,
     keepAsIs: 'Keep as is', kept: 'Kept', changed: 'Changed', sendReview: 'Send review', reviewLeft: (n) => `${n} answer${n === 1 ? '' : 's'} still to change or keep.`, scaleBetween: '2, 4, 6, 8 = values in between', tapAnswer: 'Choose one number on the scale above.',
     back: 'Back', next: 'Next', finishBlock: 'Finish this part',

@@ -5,7 +5,8 @@ import {
   type AhpAnswerRow, type AhpLayout, type AhpState,
 } from '../ahp/api'
 import { CONSENT_VERSION, TEXT, type Lang, type Text } from '../ahp/content'
-import { CR_LIMIT, DIMS, answersToReview, matrixFromAnswers, priorities, worstTriangle, type Dim } from '../ahp/math'
+import { CR_LIMIT, DIMS, answersToReview, matrixFromAnswers, priorities, suggestion, type Dim } from '../ahp/math'
+import { explain } from '../ahp/explain'
 
 type PairSpec = AhpLayout['classes'][string][number]
 const key = (c: number, i: string, j: string) => `${c}|${i}|${j}`
@@ -146,7 +147,7 @@ function Home({ t, state, onOpen }: { t: Text; state: AhpState; onOpen: (cls: nu
   const all = rows.every((r) => r.done)
   return (
     <section>
-      {all ? <><h2>{t.thanksTitle}</h2><p>{t.thanksText}</p></> : <><h2>{t.homeTitle}</h2><p>{t.homeIntro}</p></>}
+      {all ? <><h2>{t.thanksTitle}</h2><p>{t.thanksText}</p></> : <><h2>{t.homeTitle}</h2><p>{t.homeIntro}</p><p className="ahp-note">{t.fitTogether}</p></>}
       <ul className="ahp-blocks">
         {rows.map((r, k) => (
           <li key={r.cls}>
@@ -238,6 +239,7 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
 
   if (round === 2 && flagged && A1) {
     const second = current(state.answers.filter((a) => a.round === 2))
+    // every answer of the block can be changed; the flagged ones are highlighted and must each be changed or kept before sending
     const left = pairs.filter((q) => !second[key(cls, q.pair[0], q.pair[1])]).length
     return (
       <section>
@@ -245,9 +247,10 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
         <div className="ahp-note"><strong>{t.reviseTitle}</strong><p>{t.reviseText}</p></div>
         <p className="ahp-soft">{t.block(cls)}</p>
         <h2>{t.question(cls)}</h2>
-        {pairs.map((q) => {
+        <p className="ahp-soft">{t.allAnswersNote}</p>
+        {allPairs.map((q) => {
           const k = key(cls, q.pair[0], q.pair[1])
-          return <ReviewCard key={k} t={t} spec={q} A={A1} before={first[k]} after={second[k]} onPick={(f, n) => save(f, n, q)} />
+          return <ReviewCard key={k} t={t} spec={q} A={A1} flagged={flagged.includes(q.pair.join('-'))} before={first[k]} after={second[k]} onPick={(f, n) => save(f, n, q)} />
         })}
         {fail && <p role="alert">{t.saveError} <button className="btn quiet" onClick={() => { setFail(false); void flush().then((ok) => !ok && setFail(true)) }}>{t.retry}</button></p>}
         <div className="ahp-actions">
@@ -265,6 +268,7 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
     <section>
       <button className="btn quiet" onClick={onExit}>← {t.homeTitle}</button>
       {round === 2 && idx === 0 && <div className="ahp-note"><strong>{t.reviseTitle}</strong><p>{t.reviseText}</p></div>}
+      {round === 1 && idx === 0 && <p className="ahp-note">{t.fitTogether}</p>}
       <p className="ahp-soft">{t.block(cls)} · {t.pairOf(idx + 1, pairs.length)}</p>
       <div className="ahp-prog" aria-hidden="true">{pairs.map((q, k) => <i key={k} className={cur[key(cls, q.pair[0], q.pair[1])] ? (k === idx ? 'now done' : 'done') : k === idx ? 'now' : ''} />)}</div>
       <h2>{t.question(cls)}</h2>
@@ -330,29 +334,35 @@ function judgement(t: Text, a: Dim, b: Dim, v: number): string {
   return v >= 1 ? t.judgeMore(name(a), name(b), n) : t.judgeMore(name(b), name(a), n)
 }
 
-/** One flagged answer with the reason: the two answers whose route through a third dimension contradicts it, then the same row to change it or keep it. */
-function ReviewCard({ t, spec, A, before, after, onPick }: {
-  t: Text; spec: PairSpec; A: number[][]; before: AhpAnswerRow | undefined; after: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void
+/** One answer of the review page. A flagged answer is highlighted and says why: the chain in which it is the odd one out, and what the other answers suggest. */
+function ReviewCard({ t, spec, A, flagged, before, after, onPick }: {
+  t: Text; spec: PairSpec; A: number[][]; flagged: boolean; before: AhpAnswerRow | undefined; after: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void
 }) {
   const [i, j] = spec.pair
-  const tri = useMemo(() => worstTriangle(A, i, j), [A, i, j])
   const [tick, setTick] = useState(0) // remounts the row so it shows the kept answer again
+  const why = useMemo(() => (flagged ? explain(A, i, j) : null), [flagged, A, i, j])
+  const suggest = useMemo(() => (flagged ? suggestion(A, i, j) : 1), [flagged, A, i, j])
   const changed = !!after && !!before && (after.favours !== before.favours || after.intensity !== before.intensity)
+  const name = (d: Dim) => t.dims[d].name
   return (
-    <article className={`ahp-conflict${after ? ' done' : ''}`}>
-      <h3>{t.dims[i].name} · {t.dims[j].name}</h3>
-      <p className="ahp-soft">{t.conflictIntro}</p>
-      <ul>
-        <li>{judgement(t, i, tri.k, tri.ik)}</li>
-        <li>{judgement(t, tri.k, j, tri.kj)}</li>
-        <li><strong>{t.thisAnswer}</strong> {judgement(t, i, j, tri.ij)}</li>
-      </ul>
-      <p>{t.impliedIntro} {judgement(t, i, j, tri.implied)}</p>
+    <article className={`ahp-conflict${flagged ? ' flagged' : ''}${after ? ' done' : ''}`}>
+      <h3>{name(i)} · {name(j)}</h3>
+      {why?.kind === 'beyond' && <p>{t.beyondScale(name(why.x), name(why.y), name(why.z), why.a, why.b)}</p>}
+      {why?.kind === 'route' && <>
+        <p className="ahp-soft">{t.conflictIntro}</p>
+        <ul>
+          <li>{judgement(t, why.i, why.k, why.ik)}</li>
+          <li>{judgement(t, why.k, why.j, why.kj)}</li>
+          <li><strong>{t.thisAnswer}</strong> {judgement(t, why.i, why.j, why.ij)}</li>
+        </ul>
+      </>}
+      {why?.kind === 'weak' && <p>{t.weakIntro}</p>}
+      {why && <p>{t.suggestLine(judgement(t, i, j, suggest))}</p>}
       <PairScreen key={tick} t={t} spec={spec} stored={after ?? before} onPick={onPick} compact />
-      <div className="ahp-actions">
+      {flagged && <div className="ahp-actions">
         <button className="btn" onClick={() => { if (before) { onPick(before.favours, before.intensity); setTick(tick + 1) } }}>{t.keepAsIs}</button>
         {after && <span className="ahp-badge">{changed ? t.changed : t.kept}</span>}
-      </div>
+      </div>}
     </article>
   )
 }

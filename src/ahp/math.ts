@@ -26,44 +26,61 @@ export function matrixFromAnswers(answers: Answer[]): number[][] {
 export const CONFLICT_FACTOR = 3
 /** When the consistency ratio is above the limit but no answer reaches the factor, this many of the worst answers are shown anyway. */
 export const REVIEW_COUNT = 3
+/** The scale stops at 9, so a route that implies more than 9 times (7 x 7) agrees with an answer of 9. */
+const capped = (x: number) => Math.min(9, Math.max(1 / 9, x))
+const CUT = Math.log(CONFLICT_FACTOR) - 1e-9
+export const gapOf = (route: number, answer: number) => Math.abs(Math.log(capped(route) / answer))
 
-export type Triangle = { k: Dim; ik: number; kj: number; ij: number; implied: number; gap: number }
+export type Triangle = { k: Dim; ik: number; kj: number; ij: number; raw: number; implied: number; gap: number }
 
-/** For the answer i-j: the third dimension k whose route i-k-j disagrees most with it. `implied` = a_ik * a_kj is what the route says i versus j should be; gap = |ln(implied / a_ij)|. */
+/**
+ * The chain in which the answer i-j is the odd one out: the third dimension k whose route i-k-j disagrees most with it.
+ * `raw` = a_ik * a_kj is what the route says i versus j should be (it can be beyond 9); `implied` is raw held to the scale; gap = |ln(implied / a_ij)|.
+ */
 export function worstTriangle(A: number[][], i: Dim, j: Dim): Triangle {
   const x = DIMS.indexOf(i)
   const y = DIMS.indexOf(j)
   let best: Triangle | null = null
   DIMS.forEach((k, z) => {
     if (z === x || z === y) return
-    const implied = A[x][z] * A[z][y]
-    const gap = Math.abs(Math.log(implied / A[x][y]))
-    if (!best || gap > best.gap) best = { k, ik: A[x][z], kj: A[z][y], ij: A[x][y], implied, gap }
+    const raw = A[x][z] * A[z][y]
+    const gap = gapOf(raw, A[x][y])
+    if (!best || gap > best.gap) best = { k, ik: A[x][z], kj: A[z][y], ij: A[x][y], raw, implied: capped(raw), gap }
   })
   return best!
 }
 
+/** What the expert's other answers suggest for i versus j: the ratio of the block's priority weights, rounded to the 1-9 scale (above 1 favours i, below 1 favours j). Never beyond 9. */
+export function suggestion(A: number[][], i: Dim, j: Dim): number {
+  const { weights: w } = priorities(A)
+  const r = w[DIMS.indexOf(i)] / w[DIMS.indexOf(j)]
+  const n = Math.min(9, Math.max(1, Math.round(r >= 1 ? r : 1 / r)))
+  return r >= 1 ? n : 1 / n
+}
+
 /**
- * The answers to send back. A clash is a triangle of three dimensions whose answers contradict each other by CONFLICT_FACTOR or more (a_ij * a_jk * a_ki).
- * One wrong answer breaks every triangle it is in, so the answer in the most clashes is flagged first and its clashes are counted as resolved; this repeats.
- * A clash left with all three answers in only one clash cannot be traced to one of them, so its three answers are all flagged. If the consistency ratio is
- * high but no clash reaches the factor, the REVIEW_COUNT worst answers are flagged. Result is in layout order.
+ * The answers to send back. A clash is a triangle of three dimensions in which an answer is the odd one out against the route through the other two
+ * (by CONFLICT_FACTOR or more, the route held to the 1-9 scale). One wrong answer is the odd one out in several triangles, so the answer that is odd in the
+ * most clashes is flagged first and those clashes count as resolved; this repeats. When no answer is odd in two or more of the remaining clashes, the odd
+ * answers of each are all flagged. If the consistency ratio is high but there is no clash, the REVIEW_COUNT worst answers are flagged. Layout order.
  */
 export function answersToReview(A: number[][]): [Dim, Dim][] {
   const idx = (a: number, b: number) => PAIRS.findIndex(([p, q]) => DIMS.indexOf(p) === Math.min(a, b) && DIMS.indexOf(q) === Math.max(a, b))
-  const cut = Math.log(CONFLICT_FACTOR) - 1e-9
-  let open: number[][] = []
+  let open: { odd: number[] }[] = []
   for (let x = 0; x < 5; x++) for (let y = x + 1; y < 5; y++) for (let z = y + 1; z < 5; z++) {
-    if (Math.abs(Math.log(A[x][y] * A[y][z] * A[z][x])) >= cut) open.push([idx(x, y), idx(y, z), idx(x, z)])
+    const legs: [number, number] [] = [[x, y], [y, z], [x, z]]
+    const route = [A[x][z] * A[z][y], A[y][x] * A[x][z], A[x][y] * A[y][z]] // each leg against the route through the third dimension
+    const odd = legs.filter(([p, q], n) => gapOf(route[n], A[p][q]) >= CUT).map(([p, q]) => idx(p, q))
+    if (odd.length) open.push({ odd })
   }
   const flagged = new Set<number>()
   while (open.length) {
     const count = new Map<number, number>()
-    for (const t of open) for (const q of t) count.set(q, (count.get(q) ?? 0) + 1)
+    for (const t of open) for (const q of t.odd) count.set(q, (count.get(q) ?? 0) + 1)
     const [best, n] = [...count.entries()].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0]
-    if (n < 2) { open.flat().forEach((q) => flagged.add(q)); break }
+    if (n < 2) { open.forEach((t) => t.odd.forEach((q) => flagged.add(q))); break }
     flagged.add(best)
-    open = open.filter((t) => !t.includes(best))
+    open = open.filter((t) => !t.odd.includes(best))
   }
   if (!flagged.size) {
     PAIRS.map(([i, j], q) => ({ q, gap: worstTriangle(A, i, j).gap })).sort((p, q) => q.gap - p.gap).slice(0, REVIEW_COUNT).forEach((r) => flagged.add(r.q))

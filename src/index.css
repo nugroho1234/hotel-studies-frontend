@@ -356,8 +356,9 @@ mark.m5 { background: var(--m5); }
 .ahp-matrix td.diag { background: var(--panel); color: var(--ink-soft); }
 .ahp-ok { color: var(--action); }
 .ahp-bad { color: var(--danger); }
-.ahp-conflict { background: #fff; border: 1.5px solid var(--line); border-left: 6px solid var(--ahp-gold); border-radius: 10px; padding: 0.2rem 1rem 0.4rem; margin: 1.2rem 0; }
-.ahp-conflict.done { border-left-color: var(--action); }
+.ahp-conflict { background: #fff; border: 1.5px solid var(--line); border-left: 6px solid var(--line); border-radius: 10px; padding: 0.2rem 1rem 0.4rem; margin: 1.2rem 0; }
+.ahp-conflict.flagged { border-left-color: var(--ahp-gold); background: #fffaf0; }
+.ahp-conflict.flagged.done { border-left-color: var(--action); }
 .ahp-conflict ul { margin: 0 0 0.6rem; padding-left: 1.2rem; }
 .ahp-conflict li { margin: 0.2rem 0; }
 .ahp-badge { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; color: var(--action); }
