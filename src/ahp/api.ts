@@ -9,7 +9,7 @@ export type AhpState = {
   layout: AhpLayout
   profile: { language: Lang; profile_saved: boolean; role: string | null; years_experience: number | null; own_class: number | null; fam_3: number | null; fam_4: number | null; fam_5: number | null } | null
   answers: AhpAnswerRow[]
-  status: { star_class: number; cr_first: number; revised: boolean }[]
+  status: { star_class: number; cr_first: number; revised: boolean; flagged: string[] | null }[]
 }
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
@@ -25,7 +25,8 @@ export const ahpSaveProfile = (token: string, p: { role: string; years: number; 
   rpc<AhpState>('ahp_save_profile', { p_token: token, p_role: p.role, p_years: p.years, p_own_class: p.ownClass, p_fam3: p.fam[0], p_fam4: p.fam[1], p_fam5: p.fam[2] })
 export const ahpSaveAnswer = (token: string, cls: number, a: { pair_i: Dim; pair_j: Dim; favours: string; intensity: number }, round: number) =>
   rpc<null>('ahp_save_answer', { p_token: token, p_class: cls, p_i: a.pair_i, p_j: a.pair_j, p_favours: a.favours, p_intensity: a.intensity, p_round: round })
-export const ahpFinishClass = (token: string, cls: number, cr: number) => rpc<AhpState & { due_revision: boolean }>('ahp_finish_class', { p_token: token, p_class: cls, p_cr: cr })
+export const ahpFinishClass = (token: string, cls: number, cr: number, flagged: string[] | null) =>
+  rpc<AhpState & { due_revision: boolean }>('ahp_finish_class', { p_token: token, p_class: cls, p_cr: cr, p_flagged: flagged })
 
 export type AhpLeadExpert = {
   serial: number; is_test: boolean; role: string | null; years: number | null; own_class: number | null

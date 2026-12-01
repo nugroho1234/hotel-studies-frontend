@@ -5,7 +5,7 @@ import {
   type AhpAnswerRow, type AhpLayout, type AhpState,
 } from '../ahp/api'
 import { CONSENT_VERSION, TEXT, type Lang, type Text } from '../ahp/content'
-import { CR_LIMIT, DIMS, matrixFromAnswers, priorities, type Dim } from '../ahp/math'
+import { CR_LIMIT, DIMS, answersToReview, matrixFromAnswers, priorities, worstTriangle, type Dim } from '../ahp/math'
 
 type PairSpec = AhpLayout['classes'][string][number]
 const key = (c: number, i: string, j: string) => `${c}|${i}|${j}`
@@ -163,8 +163,14 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
   t: Text; token: string; state: AhpState; cls: number; round: 1 | 2; setState: (s: AhpState) => void
   onExit: () => void; onFinished: (s: AhpState, due: boolean) => void
 }) {
-  const pairs = state.layout.classes[String(cls)]
+  const allPairs = state.layout.classes[String(cls)]
+  // the revision shows only the answers that fit the others worst (chosen when the block was first finished)
+  const flagged = state.status.find((s) => s.star_class === cls)?.flagged
+  const pairs = round === 2 && flagged ? allPairs.filter((q) => flagged.includes(q.pair.join('-'))) : allPairs
   const cur = useMemo(() => current(state.answers), [state.answers])
+  // the review explains each answer from the first-round answers, which do not change while the expert reviews
+  const first = useMemo(() => current(state.answers.filter((a) => a.round === 1)), [state.answers])
+  const A1 = useMemo(() => (round === 2 && flagged ? matrixFromAnswers(allPairs.map((q) => first[key(cls, q.pair[0], q.pair[1])])) : null), [round, flagged, allPairs, first, cls])
   const firstOpen = round === 2 ? 0 : Math.max(0, pairs.findIndex((p) => !cur[key(cls, p.pair[0], p.pair[1])]))
   const [idx, setIdx] = useState(firstOpen < 0 ? 0 : firstOpen)
   const [busy, setBusy] = useState(false)
@@ -212,20 +218,47 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
   }
 
   async function next() {
-    // in the revision every pair is saved again in round 2, changed or not
-    const hasRound = state.answers.some((a) => a.star_class === cls && a.pair_i === p.pair[0] && a.pair_j === p.pair[1] && a.round === round)
-    if (round === 2 && !hasRound && stored) save(stored.favours, stored.intensity)
     if (idx < pairs.length - 1) { setIdx(idx + 1); return }
+    await finish()
+  }
+
+  async function finish() {
     setBusy(true)
     try {
       if (!(await flush())) throw new Error('unsaved')
-      const answers = pairs.map((q) => cur[key(cls, q.pair[0], q.pair[1])])
-      const { cr } = priorities(matrixFromAnswers(answers))
-      const { due_revision, ...fresh } = await ahpFinishClass(token, cls, cr)
+      const A = matrixFromAnswers(allPairs.map((q) => cur[key(cls, q.pair[0], q.pair[1])]))
+      const { cr } = priorities(A)
+      const review = round === 1 && cr > CR_LIMIT ? answersToReview(A).map(([a, b]) => `${a}-${b}`) : null
+      const { due_revision, ...fresh } = await ahpFinishClass(token, cls, cr, review)
       onFinished(fresh, due_revision)
       return
     } catch { setFail(true) }
     setBusy(false)
+  }
+
+  if (round === 2 && flagged && A1) {
+    const second = current(state.answers.filter((a) => a.round === 2))
+    const left = pairs.filter((q) => !second[key(cls, q.pair[0], q.pair[1])]).length
+    return (
+      <section>
+        <button className="btn quiet" onClick={onExit}>← {t.homeTitle}</button>
+        <div className="ahp-note"><strong>{t.reviseTitle}</strong><p>{t.reviseText}</p></div>
+        <p className="ahp-soft">{t.block(cls)}</p>
+        <h2>{t.question(cls)}</h2>
+        {pairs.map((q) => {
+          const k = key(cls, q.pair[0], q.pair[1])
+          return <ReviewCard key={k} t={t} spec={q} A={A1} before={first[k]} after={second[k]} onPick={(f, n) => save(f, n, q)} />
+        })}
+        {fail && <p role="alert">{t.saveError} <button className="btn quiet" onClick={() => { setFail(false); void flush().then((ok) => !ok && setFail(true)) }}>{t.retry}</button></p>}
+        <div className="ahp-actions">
+          <button className="btn primary" disabled={left > 0 || busy} onClick={finish}>{t.sendReview}</button>
+          {left > 0 && <span className="ahp-soft" aria-live="polite">{t.reviewLeft(left)}</span>}
+        </div>
+        <aside className="ahp-defs"><h3>{t.definitionsTitle}</h3>
+          <dl>{DIMS.map((d) => <div key={d}><dt>{t.dims[d].name}</dt><dd>{t.dims[d].def}</dd></div>)}</dl>
+        </aside>
+      </section>
+    )
   }
 
   return (
@@ -249,7 +282,7 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
 }
 
 /** One row as in Saaty's own layout: left dimension, 9..2, 1, 2..9, right dimension. One tap saves the answer (the number is the strength, the side is the winner). */
-function PairScreen({ t, spec, stored, onPick }: { t: Text; spec: PairSpec; stored: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void }) {
+function PairScreen({ t, spec, stored, onPick, compact }: { t: Text; spec: PairSpec; stored: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void; compact?: boolean }) {
   const left = spec.left
   const right: Dim = spec.pair[0] === left ? spec.pair[1] : spec.pair[0]
   const initial = !stored ? null : stored.favours === 'equal' ? { side: 'eq' as const, n: 1 } : { side: ((stored.favours === 'i' ? stored.pair_i : stored.pair_j) === left ? 'left' : 'right') as 'left' | 'right', n: stored.intensity }
@@ -280,11 +313,46 @@ function PairScreen({ t, spec, stored, onPick }: { t: Text; spec: PairSpec; stor
         </div>
       </div>
       <p className={`ahp-pick${pick ? ' set' : ''}`} aria-live="polite">{summary}</p>
-      <div className="ahp-legend">
+      {!compact && <div className="ahp-legend">
         <strong>{t.scaleTitle}</strong>
         <ul>{[1, 3, 5, 7, 9].map((n) => <li key={n}><span className="ahp-dot">{n}</span> {t.scale[n]}</li>)}</ul>
         <span className="ahp-soft">{t.scaleBetween}</span>
-      </div>
+      </div>}
     </div>
+  )
+}
+
+/** The strength written out for the judgement of a over b (v is the matrix entry: above 1 favours a, below 1 favours b). */
+function judgement(t: Text, a: Dim, b: Dim, v: number): string {
+  const n = Math.min(9, Math.max(1, Math.round(v >= 1 ? v : 1 / v)))
+  const name = (d: Dim) => t.dims[d].name
+  if (n === 1) return t.judgeEqual(name(a), name(b))
+  return v >= 1 ? t.judgeMore(name(a), name(b), n) : t.judgeMore(name(b), name(a), n)
+}
+
+/** One flagged answer with the reason: the two answers whose route through a third dimension contradicts it, then the same row to change it or keep it. */
+function ReviewCard({ t, spec, A, before, after, onPick }: {
+  t: Text; spec: PairSpec; A: number[][]; before: AhpAnswerRow | undefined; after: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void
+}) {
+  const [i, j] = spec.pair
+  const tri = useMemo(() => worstTriangle(A, i, j), [A, i, j])
+  const [tick, setTick] = useState(0) // remounts the row so it shows the kept answer again
+  const changed = !!after && !!before && (after.favours !== before.favours || after.intensity !== before.intensity)
+  return (
+    <article className={`ahp-conflict${after ? ' done' : ''}`}>
+      <h3>{t.dims[i].name} · {t.dims[j].name}</h3>
+      <p className="ahp-soft">{t.conflictIntro}</p>
+      <ul>
+        <li>{judgement(t, i, tri.k, tri.ik)}</li>
+        <li>{judgement(t, tri.k, j, tri.kj)}</li>
+        <li><strong>{t.thisAnswer}</strong> {judgement(t, i, j, tri.ij)}</li>
+      </ul>
+      <p>{t.impliedIntro} {judgement(t, i, j, tri.implied)}</p>
+      <PairScreen key={tick} t={t} spec={spec} stored={after ?? before} onPick={onPick} compact />
+      <div className="ahp-actions">
+        <button className="btn" onClick={() => { if (before) { onPick(before.favours, before.intensity); setTick(tick + 1) } }}>{t.keepAsIs}</button>
+        {after && <span className="ahp-badge">{changed ? t.changed : t.kept}</span>}
+      </div>
+    </article>
   )
 }

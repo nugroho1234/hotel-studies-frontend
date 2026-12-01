@@ -43,6 +43,16 @@ export type Text = {
   howMuch: string
   scale: Record<number, string>
   scaleTitle: string
+  conflictIntro: string
+  thisAnswer: string
+  impliedIntro: string
+  judgeMore: (win: string, lose: string, n: number) => string
+  judgeEqual: (a: string, b: string) => string
+  keepAsIs: string
+  kept: string
+  changed: string
+  sendReview: string
+  reviewLeft: (n: number) => string
   scaleBetween: string
   tapAnswer: string
   back: string
@@ -77,6 +87,9 @@ const dimsEn: Text['dims'] = {
   EMP: { name: 'Empathy', def: 'Caring, individualised attention that the hotel gives this particular guest.' },
 }
 
+const scaleId: Record<number, string> = { 1: 'Sama penting', 2: 'Di antara sama dan cukup', 3: 'Cukup lebih penting', 4: 'Di antara cukup dan kuat', 5: 'Kuat lebih penting', 6: 'Di antara kuat dan sangat kuat', 7: 'Sangat kuat lebih penting', 8: 'Di antara sangat kuat dan mutlak', 9: 'Mutlak lebih penting' }
+const scaleEn: Record<number, string> = { 1: 'Equally important', 2: 'Between equal and moderately', 3: 'Moderately more important', 4: 'Between moderately and strongly', 5: 'Strongly more important', 6: 'Between strongly and very strongly', 7: 'Very strongly more important', 8: 'Between very strongly and extremely', 9: 'Extremely more important' }
+
 export const TEXT: Record<Lang, Text> = {
   id: {
     title: 'Kuesioner Pakar',
@@ -107,10 +120,13 @@ export const TEXT: Record<Lang, Text> = {
     question: (n) => `Untuk kepuasan keseluruhan tamu yang menginap di hotel bintang ${n} di Indonesia, mana yang lebih penting, dan seberapa besar?`, pairOf: (k, t) => `Perbandingan ${k} dari ${t}`,
     definitionsTitle: 'Arti kelima dimensi', dims: dimsId, moreImportant: (name) => `${name} lebih penting`, equal: 'Sama penting',
     howMuch: 'Seberapa lebih penting?',
-    scale: { 1: 'Sama penting', 2: 'Di antara sama dan cukup', 3: 'Cukup lebih penting', 4: 'Di antara cukup dan kuat', 5: 'Kuat lebih penting', 6: 'Di antara kuat dan sangat kuat', 7: 'Sangat kuat lebih penting', 8: 'Di antara sangat kuat dan mutlak', 9: 'Mutlak lebih penting' },
-    scaleTitle: 'Skala Saaty 1–9', scaleBetween: '2, 4, 6, 8 = nilai di antaranya', tapAnswer: 'Pilih satu angka pada skala di atas.',
+    scale: scaleId,
+    scaleTitle: 'Skala Saaty 1–9',
+    conflictIntro: 'Jawaban-jawaban ini kurang sejalan:', thisAnswer: 'Jawaban yang ditinjau:', impliedIntro: 'Menurut dua jawaban pertama, seharusnya',
+    judgeMore: (w, l, n) => `${w} lebih penting daripada ${l} (skala ${n})`, judgeEqual: (a, b) => `${a} dan ${b}: sama penting (skala 1)`,
+    keepAsIs: 'Biarkan seperti ini', kept: 'Dibiarkan', changed: 'Diubah', sendReview: 'Kirim tinjauan', reviewLeft: (n) => `Masih ${n} jawaban belum Bapak/Ibu pilih (ubah atau biarkan).`, scaleBetween: '2, 4, 6, 8 = nilai di antaranya', tapAnswer: 'Pilih satu angka pada skala di atas.',
     back: 'Kembali', next: 'Lanjut', finishBlock: 'Selesaikan bagian ini',
-    reviseTitle: 'Mohon tinjau kembali jawaban Bapak/Ibu', reviseText: 'Beberapa jawaban Bapak/Ibu di bagian ini kurang konsisten satu sama lain. Mohon tinjau kembali kesepuluh perbandingan dan ubah bila perlu. Ini hanya diminta satu kali.',
+    reviseTitle: 'Mohon tinjau kembali beberapa jawaban', reviseText: 'Beberapa jawaban Bapak/Ibu di bagian ini kurang sejalan satu sama lain. Di bawah ini jawaban-jawaban tersebut beserta alasannya. Ubah bila perlu, atau pilih "Biarkan seperti ini" bila sudah sesuai. Ini hanya diminta satu kali.',
     thanksTitle: 'Terima kasih', thanksText: 'Seluruh bagian telah selesai. Jawaban Bapak/Ibu sudah tersimpan. Bapak/Ibu dapat menutup halaman ini.',
     closed: 'Kuesioner ini sudah ditutup. Jawaban tidak dapat disimpan lagi.', badLink: 'Tautan ini tidak valid. Periksa kembali tautan yang Anda terima atau hubungi peneliti.',
     loading: 'Memuat…', saving: 'Menyimpan…', saveError: 'Jawaban belum tersimpan. Periksa koneksi lalu coba lagi.', retry: 'Coba lagi', language: 'Bahasa',
@@ -144,10 +160,13 @@ export const TEXT: Record<Lang, Text> = {
     question: (n) => `For guests’ overall satisfaction with a stay at a ${n}-star hotel in Indonesia, which is more important, and by how much?`, pairOf: (k, t) => `Comparison ${k} of ${t}`,
     definitionsTitle: 'What the five dimensions mean', dims: dimsEn, moreImportant: (name) => `${name} is more important`, equal: 'Equally important',
     howMuch: 'How much more important?',
-    scale: { 1: 'Equally important', 2: 'Between equal and moderately', 3: 'Moderately more important', 4: 'Between moderately and strongly', 5: 'Strongly more important', 6: 'Between strongly and very strongly', 7: 'Very strongly more important', 8: 'Between very strongly and extremely', 9: 'Extremely more important' },
-    scaleTitle: 'Saaty’s 1–9 scale', scaleBetween: '2, 4, 6, 8 = values in between', tapAnswer: 'Choose one number on the scale above.',
+    scale: scaleEn,
+    scaleTitle: 'Saaty’s 1–9 scale',
+    conflictIntro: 'These answers do not fit together:', thisAnswer: 'Answer under review:', impliedIntro: 'According to the first two answers, it should be',
+    judgeMore: (w, l, n) => `${w} is more important than ${l} (scale ${n})`, judgeEqual: (a, b) => `${a} and ${b}: equally important (scale 1)`,
+    keepAsIs: 'Keep as is', kept: 'Kept', changed: 'Changed', sendReview: 'Send review', reviewLeft: (n) => `${n} answer${n === 1 ? '' : 's'} still to change or keep.`, scaleBetween: '2, 4, 6, 8 = values in between', tapAnswer: 'Choose one number on the scale above.',
     back: 'Back', next: 'Next', finishBlock: 'Finish this part',
-    reviseTitle: 'Please review your answers', reviseText: 'Some of your answers in this part are not fully consistent with each other. Please go through the ten comparisons again and change any if you wish. This is asked only once.',
+    reviseTitle: 'Please look again at a few answers', reviseText: 'Some of your answers in this part do not fit well with each other. Below are those answers and the reason. Change them if needed, or choose "Keep as is" if they are right. This is asked only once.',
     thanksTitle: 'Thank you', thanksText: 'All parts are complete and your answers are saved. You can close this page.',
     closed: 'This questionnaire is closed. Answers can no longer be saved.', badLink: 'This link is not valid. Check the link you received or contact the researcher.',
     loading: 'Loading…', saving: 'Saving…', saveError: 'Your answer was not saved. Check your connection and try again.', retry: 'Try again', language: 'Language',
