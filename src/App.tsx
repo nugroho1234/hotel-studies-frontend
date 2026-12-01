@@ -4,6 +4,7 @@ import { useAuth } from './auth/AuthProvider'
 import { homeFor, isStaff, type Role } from './auth/roles'
 const Adjudication = lazy(() => import('./pages/Adjudication'))
 const AhpPage = lazy(() => import('./pages/AhpPage'))
+const AhpResults = lazy(() => import('./pages/AhpResults'))
 import AppShell from './layout/AppShell'
 const EligibilityAdjudication = lazy(() => import('./pages/EligibilityAdjudication'))
 const Codebook = lazy(() => import('./pages/Codebook'))
@@ -66,6 +67,7 @@ export default function App() {
             <Route path="/adjudicate" element={<Adjudication />} />
             <Route path="/eligibility" element={<EligibilityAdjudication />} />
             <Route path="/training" element={<TrainingView />} />
+            <Route path="/ahp-results" element={<AhpResults />} />
           </Route>
           <Route element={<Guard allow={(r) => r === 'expert'} />}>
             <Route path="/expert" element={<ExpertHome />} />

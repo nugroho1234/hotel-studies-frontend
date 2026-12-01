@@ -233,6 +233,7 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
       <button className="btn quiet" onClick={onExit}>← {t.homeTitle}</button>
       {round === 2 && idx === 0 && <div className="ahp-note"><strong>{t.reviseTitle}</strong><p>{t.reviseText}</p></div>}
       <p className="ahp-soft">{t.block(cls)} · {t.pairOf(idx + 1, pairs.length)}</p>
+      <div className="ahp-prog" aria-hidden="true">{pairs.map((q, k) => <i key={k} className={cur[key(cls, q.pair[0], q.pair[1])] ? (k === idx ? 'now done' : 'done') : k === idx ? 'now' : ''} />)}</div>
       <h2>{t.question(cls)}</h2>
       <PairScreen key={`${cls}-${idx}-${round}`} t={t} spec={p} stored={stored} onPick={(f, n) => save(f, n)} />
       {fail && <p role="alert">{t.saveError} <button className="btn quiet" onClick={() => { setFail(false); void flush().then((ok) => !ok && setFail(true)) }}>{t.retry}</button></p>}
@@ -247,39 +248,43 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
   )
 }
 
-/** Left/right cards, a side choice, then the 2-9 strength. Saves when the choice is complete. */
+/** One row as in Saaty's own layout: left dimension, 9..2, 1, 2..9, right dimension. One tap saves the answer (the number is the strength, the side is the winner). */
 function PairScreen({ t, spec, stored, onPick }: { t: Text; spec: PairSpec; stored: AhpAnswerRow | undefined; onPick: (f: 'i' | 'j' | 'equal', n: number) => void }) {
   const left = spec.left
   const right: Dim = spec.pair[0] === left ? spec.pair[1] : spec.pair[0]
-  const initialSide = !stored ? null : stored.favours === 'equal' ? 'eq' : (stored.favours === 'i' ? stored.pair_i : stored.pair_j) === left ? 'left' : 'right'
-  const [side, setSide] = useState<'left' | 'right' | 'eq' | null>(initialSide)
-  const [n, setN] = useState<number | null>(stored && stored.favours !== 'equal' ? stored.intensity : null)
-  const fav = (s: 'left' | 'right') => ((s === 'left' ? left : right) === spec.pair[0] ? 'i' : 'j') as 'i' | 'j'
+  const initial = !stored ? null : stored.favours === 'equal' ? { side: 'eq' as const, n: 1 } : { side: ((stored.favours === 'i' ? stored.pair_i : stored.pair_j) === left ? 'left' : 'right') as 'left' | 'right', n: stored.intensity }
+  const [pick, setPick] = useState<{ side: 'left' | 'right' | 'eq'; n: number } | null>(initial)
   const name = (d: Dim) => t.dims[d].name
+  const fav = (s: 'left' | 'right') => ((s === 'left' ? left : right) === spec.pair[0] ? 'i' : 'j') as 'i' | 'j'
+  const choose = (side: 'left' | 'right' | 'eq', n: number) => { setPick({ side, n }); onPick(side === 'eq' ? 'equal' : fav(side), n) }
+  const dot = (side: 'left' | 'right' | 'eq', n: number) => {
+    const on = pick?.side === side && pick.n === n
+    return <button key={`${side}${n}`} role="radio" aria-checked={on} aria-label={`${n}: ${t.scale[n]}`} className={`ahp-dot${on ? ' on' : ''}${n === 1 ? ' mid' : ''}`} onClick={() => choose(side, n)}>{n}</button>
+  }
+  // the winner's tile grows with the chosen strength (9 = about 4 to 1), so the balance tips as the expert taps
+  const grow = (side: 'left' | 'right') => (pick && pick.side === side ? 1 + (pick.n - 1) * 0.4 : 1)
+  const L = [9, 8, 7, 6, 5, 4, 3, 2]
+  const R = [2, 3, 4, 5, 6, 7, 8, 9]
+  const summary = !pick ? t.tapAnswer : pick.side === 'eq' ? `${t.scale[1]} (1)` : `${t.moreImportant(name(pick.side === 'left' ? left : right))}: ${t.scale[pick.n]} (${pick.n})`
   return (
     <div className="ahp-pair">
-      <div className="ahp-cards">
-        <div className="ahp-card"><strong>{name(left)}</strong><span>{t.dims[left].def}</span></div>
-        <div className="ahp-vs" aria-hidden="true">vs</div>
-        <div className="ahp-card"><strong>{name(right)}</strong><span>{t.dims[right].def}</span></div>
+      <div className="ahp-tiles">
+        <div className={`ahp-name${pick?.side === 'left' ? ' win' : pick?.side === 'right' ? ' lose' : ''}`} style={{ flexGrow: grow('left') }}>{name(left)}</div>
+        <div className={`ahp-name${pick?.side === 'right' ? ' win' : pick?.side === 'left' ? ' lose' : ''}`} style={{ flexGrow: grow('right') }}>{name(right)}</div>
       </div>
-      <div className="ahp-sides" role="radiogroup">
-        <button role="radio" aria-checked={side === 'left'} className={`btn${side === 'left' ? ' primary' : ''}`} onClick={() => { setSide('left'); setN(null) }}>{t.moreImportant(name(left))}</button>
-        <button role="radio" aria-checked={side === 'eq'} className={`btn${side === 'eq' ? ' primary' : ''}`} onClick={() => { setSide('eq'); setN(null); void onPick('equal', 1) }}>{t.equal}</button>
-        <button role="radio" aria-checked={side === 'right'} className={`btn${side === 'right' ? ' primary' : ''}`} onClick={() => { setSide('right'); setN(null) }}>{t.moreImportant(name(right))}</button>
-      </div>
-      {(side === 'left' || side === 'right') && (
-        <div>
-          <p className="ahp-soft">{t.howMuch}</p>
-          <div className="ahp-strength" role="radiogroup" aria-label={t.howMuch}>
-            {[2, 3, 4, 5, 6, 7, 8, 9].map((v) => (
-              <button key={v} role="radio" aria-checked={n === v} aria-label={`${v}: ${t.scale[v]}`} className={`btn${n === v ? ' primary' : ''}`}
-                onClick={() => { setN(v); void onPick(fav(side), v) }}>{v}</button>
-            ))}
-          </div>
-          <p className="ahp-soft" aria-live="polite">{n ? t.scale[n] : ''}</p>
+      <div className="ahp-row">
+        <div className="ahp-scale" role="radiogroup" aria-label={t.howMuch}>
+          <div className="ahp-grp"><span className="ahp-lab">← {t.moreImportant(name(left))}</span><div className="ahp-dots">{L.map((n) => dot('left', n))}</div></div>
+          <div className="ahp-grp ahp-eq"><span className="ahp-lab"><strong>{t.equal}</strong></span><div className="ahp-dots">{dot('eq', 1)}</div></div>
+          <div className="ahp-grp"><span className="ahp-lab">{t.moreImportant(name(right))} →</span><div className="ahp-dots">{R.map((n) => dot('right', n))}</div></div>
         </div>
-      )}
+      </div>
+      <p className={`ahp-pick${pick ? ' set' : ''}`} aria-live="polite">{summary}</p>
+      <div className="ahp-legend">
+        <strong>{t.scaleTitle}</strong>
+        <ul>{[1, 3, 5, 7, 9].map((n) => <li key={n}><span className="ahp-dot">{n}</span> {t.scale[n]}</li>)}</ul>
+        <span className="ahp-soft">{t.scaleBetween}</span>
+      </div>
     </div>
   )
 }

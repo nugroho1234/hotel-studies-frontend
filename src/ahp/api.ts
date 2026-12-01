@@ -26,3 +26,10 @@ export const ahpSaveProfile = (token: string, p: { role: string; years: number; 
 export const ahpSaveAnswer = (token: string, cls: number, a: { pair_i: Dim; pair_j: Dim; favours: string; intensity: number }, round: number) =>
   rpc<null>('ahp_save_answer', { p_token: token, p_class: cls, p_i: a.pair_i, p_j: a.pair_j, p_favours: a.favours, p_intensity: a.intensity, p_round: round })
 export const ahpFinishClass = (token: string, cls: number, cr: number) => rpc<AhpState & { due_revision: boolean }>('ahp_finish_class', { p_token: token, p_class: cls, p_cr: cr })
+
+export type AhpLeadExpert = {
+  serial: number; is_test: boolean; role: string | null; years: number | null; own_class: number | null
+  status: { star_class: number; cr_first: number; revised: boolean; cr_final: number | null }[]
+  answers: (AhpAnswerRow & { star_class: number })[]
+}
+export const ahpLeadOverview = () => rpc<AhpLeadExpert[]>('ahp_lead_overview', {})

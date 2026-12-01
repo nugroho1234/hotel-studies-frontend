@@ -21,6 +21,10 @@ describe('ahp maths', () => {
     const want = [0.514863, 0.270196, 0.069096, 0.109727, 0.036118]
     weights.forEach((w, k) => expect(w).toBeCloseTo(want[k], 5))
     expect(cr).toBeCloseTo(0.082273, 5)
+    const { lambdaMax, ci } = priorities(matrixFromAnswers(fixed))
+    expect(ci).toBeCloseTo((lambdaMax - 5) / 4, 12)
+    expect(ci / 1.12).toBeCloseTo(cr, 12)
+    expect(lambdaMax).toBeGreaterThanOrEqual(5)
   })
   it('gives CR 0 for a consistent matrix', () => {
     const base: Record<Dim, number> = { TAN: 4, REL: 2, RES: 1, ASR: 1, EMP: 1 }

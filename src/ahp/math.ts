@@ -23,7 +23,7 @@ export function matrixFromAnswers(answers: Answer[]): number[][] {
 }
 
 /** Principal eigenvector (sums to 1) by power iteration, and the consistency ratio. */
-export function priorities(A: number[][]): { weights: number[]; cr: number } {
+export function priorities(A: number[][]): { weights: number[]; lambdaMax: number; ci: number; cr: number } {
   const n = A.length
   let w = Array<number>(n).fill(1 / n)
   for (let k = 0; k < 500; k++) {
@@ -33,5 +33,6 @@ export function priorities(A: number[][]): { weights: number[]; cr: number } {
   }
   const aw = A.map((row) => row.reduce((s, a, j) => s + a * w[j], 0))
   const lambda = aw.reduce((s, x, i) => s + x / w[i], 0) / n
-  return { weights: w, cr: (lambda - n) / (n - 1) / RANDOM_INDEX }
+  const ci = (lambda - n) / (n - 1)
+  return { weights: w, lambdaMax: lambda, ci, cr: ci / RANDOM_INDEX }
 }
