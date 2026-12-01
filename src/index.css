@@ -336,8 +336,8 @@ mark.m5 { background: var(--m5); }
 .ahp-legend { background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; margin-top: 1rem; }
 .ahp-legend ul { list-style: none; padding: 0; margin: 0.6rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
 .ahp-legend li { display: flex; align-items: center; gap: 0.5rem; }
-.ahp-defs { margin-top: 1.5rem; }
-.ahp-defs summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; }
+.ahp-defs { margin-top: 1.5rem; background: #fff; border: 1.5px solid var(--ahp-ink); border-left-width: 6px; border-radius: 10px; padding: 0.2rem 1rem 0.9rem; }
+.ahp-defs h3 { margin-top: 0.8rem; }
 .ahp-defs dt { font-weight: 700; margin-top: 0.6rem; }
 .ahp-defs dd { margin: 0; color: var(--ink-soft); }
 @media (max-width: 46rem) {

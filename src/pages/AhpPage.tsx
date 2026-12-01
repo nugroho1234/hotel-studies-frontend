@@ -241,9 +241,9 @@ function Block({ t, token, state, cls, round, setState, onExit, onFinished }: {
         <button className="btn" disabled={idx === 0 || busy} onClick={() => setIdx(idx - 1)}>{t.back}</button>
         <button className="btn primary" disabled={!stored || busy} onClick={next}>{idx === pairs.length - 1 ? t.finishBlock : t.next}</button>
       </div>
-      <details className="ahp-defs"><summary>{t.definitionsTitle}</summary>
+      <aside className="ahp-defs"><h3>{t.definitionsTitle}</h3>
         <dl>{DIMS.map((d) => <div key={d}><dt>{t.dims[d].name}</dt><dd>{t.dims[d].def}</dd></div>)}</dl>
-      </details>
+      </aside>
     </section>
   )
 }
