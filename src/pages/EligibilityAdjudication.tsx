@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { REASONS } from '../split/api'
+import { REASONS, REASON_LABELS } from '../split/api'
 
 type Row = { review_id: number; lang: string; body: string; source: 'coders' | 'llm_e3_check'; decisions: { coder: string; eligible: boolean; reason: string | null }[] }
 type Choice = 'keep' | 'exclude'
-const reasonLabel = (code: string | null) => REASONS.find((r) => r.code === code)?.label ?? code ?? ''
+const reasonLabel = (code: string | null) => (code && REASON_LABELS[code]) || code || ''
 
 /** The lead decides each review a coder excluded, and checks each review the LLM flagged as not a guest. */
 export default function EligibilityAdjudication() {
@@ -83,14 +83,14 @@ export default function EligibilityAdjudication() {
                 <label className={pick === 'exclude' ? 'tile on out' : 'tile out'}>
                   <input type="radio" name={`c${id}`} checked={pick === 'exclude'} onChange={() => setChoice({ ...choice, [id]: 'exclude' })} />
                   <b>Take out of the sample</b>
-                  <span>{r.source === 'coders' ? reasonLabel(code) : 'E3: the writer was not a guest'}</span>
+                  <span>{r.source === 'coders' ? reasonLabel(code) : reasonLabel('E3_not_guest')}</span>
                 </label>
               </div>
 
               {pick === 'exclude' && r.source === 'coders' && (
                 <label className="elig-field">Reason
                   <select value={code} onChange={(e) => setReason({ ...reason, [id]: e.target.value })}>
-                    {REASONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                    {[...REASONS.map((x) => x.code), ...(REASONS.some((x) => x.code === code) ? [] : [code])].map((c) => <option key={c} value={c}>{reasonLabel(c)}</option>)}
                   </select>
                 </label>
               )}

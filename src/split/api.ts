@@ -37,11 +37,16 @@ export async function saveSplits(reviewId: number, phrases: Phrase[], body: stri
   if (error) throw error
 }
 
+// Codebook v0.2: coders judge only E2 (not a guest); E1 language is applied by the app before coding.
+// Stored code strings are unchanged (E3_not_guest = E2 in the codebook); the older codes stay for display.
 export const REASONS = [
-  { code: 'E1_language', label: 'E1: not written in English or Indonesian' },
-  { code: 'E2_translation_duplicate', label: 'E2: the same text repeated in several languages' },
-  { code: 'E3_not_guest', label: 'E3: the writer was not a guest' },
+  { code: 'E3_not_guest', label: 'E2: not a guest (courier, supplier, job applicant, neighbour)' },
 ]
+export const REASON_LABELS: Record<string, string> = {
+  ...Object.fromEntries(REASONS.map((r) => [r.code, r.label])),
+  E1_language: 'E1: language (older decision)',
+  E2_translation_duplicate: 'Same text in several languages (older decision, now E1)',
+}
 
 /** Eligibility step: eligible (reason null) or excluded with a reason. The lead adjudicates exclusions. */
 export async function setEligibility(reviewId: number, reason: string | null): Promise<void> {
