@@ -200,3 +200,10 @@ describe('v0.2 tokeniser cases', () => {
     expect(snapSelection('here .The end', 0, 4)).toEqual({ start: 0, end: 6 })
   })
 })
+
+describe('ampersand', () => {
+  it('is a connecting word of its own, so a split can go before it', () => {
+    expect(snapSelection('nothing special & the staff', 16, 26)).toEqual({ start: 16, end: 27 })
+    expect(snapSelection('nothing special & the staff', 0, 15)).toEqual({ start: 0, end: 15 })
+  })
+})
