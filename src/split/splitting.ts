@@ -10,7 +10,7 @@ const UPPER = /\p{Lu}/u
 const LOWER = /\p{Ll}/u
 const DIGIT = /\p{Nd}/u
 // Where a split becomes possible after this character when a letter or emoji follows (codebook v0.2, tokeniser).
-const END_PUNCT = new Set('.,;:!?…)]}"”’')
+const END_PUNCT = new Set('.,;:!?…—)]}"”’')
 const OPENERS = new Set('([{"“‘')
 // Emoji parts. Modifiers (ZWJ, variation selector, skin tone, keycap) stay with the emoji before them.
 const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{1F1E6}-\u{1F1FF}\ufe0f\u200d\u20e3]/u

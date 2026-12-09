@@ -217,4 +217,8 @@ describe('ampersand', () => {
     expect(snapSelection('room (+) staff (-) food', 5, 8)).toEqual({ start: 5, end: 8 })
     expect(snapSelection('room (+) staff (-) food', 15, 18)).toEqual({ start: 15, end: 18 })
   })
+  it('cuts after an em dash written without spaces', () => {
+    expect(snapSelection('great room—but noisy', 0, 8)).toEqual({ start: 0, end: 11 })
+    expect(snapSelection('great room—but noisy', 12, 14)).toEqual({ start: 11, end: 14 })
+  })
 })
