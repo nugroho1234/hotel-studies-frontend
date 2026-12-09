@@ -72,7 +72,7 @@ function words(cps: string[]): Phrase[] {
     const gap = prev ? cps.slice(prev.end, t.start).join('') : ''
     if (pendingOpener) { t.start = pendingOpener.start; pendingOpener = null }
     if (prev && /^[ \t]+$/.test(gap) && only(t, isEmoji) && only(prev, isEmoji)) prev.end = t.end
-    else if (prev && !only(t, (c) => c === '&' || c === '-') && only(t, (c) => !LETTER.test(c) && !DIGIT.test(c) && !isEmoji(c)) && !(t.end - t.start === 1 && OPENERS.has(cps[t.start]))) prev.end = t.end
+    else if (prev && !only(t, (c) => c === '&' || c === '-' || c === '*') && only(t, (c) => !LETTER.test(c) && !DIGIT.test(c) && !isEmoji(c)) && !(t.end - t.start === 1 && OPENERS.has(cps[t.start]))) prev.end = t.end
     else if (only(t, (c) => OPENERS.has(c))) pendingOpener = t
     else out.push({ ...t })
   }
