@@ -213,4 +213,8 @@ describe('ampersand', () => {
   it('a lone asterisk is a word of its own', () => {
     expect(snapSelection('nice room * but noisy', 10, 11)).toEqual({ start: 10, end: 11 })
   })
+  it('(+) and (-) are words of their own', () => {
+    expect(snapSelection('room (+) staff (-) food', 5, 8)).toEqual({ start: 5, end: 8 })
+    expect(snapSelection('room (+) staff (-) food', 15, 18)).toEqual({ start: 15, end: 18 })
+  })
 })

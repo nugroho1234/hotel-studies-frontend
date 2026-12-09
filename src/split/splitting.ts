@@ -34,6 +34,9 @@ function graphemeStarts(text: string): Set<number> {
 /** The snapping tokens (codebook v0.2): runs of non-space, cut after end punctuation before a letter or emoji (not inside
  *  numbers like 4.5), between lowercase and Uppercase (light|Kolam), and where emoji meets text. An emoji run is one token even
  *  with spaces inside it. A punctuation-only token joins the token before it (an opening bracket or quote, the one after). */
+/** Tokens that stand alone as a word even though they are only punctuation. */
+const SIGNS = new Set(['(+)', '(-)'])
+
 function words(cps: string[]): Phrase[] {
   const ok = graphemeStarts(cps.join(''))
   const isEmoji = (c: string) => EMOJI.test(c)
@@ -72,7 +75,7 @@ function words(cps: string[]): Phrase[] {
     const gap = prev ? cps.slice(prev.end, t.start).join('') : ''
     if (pendingOpener) { t.start = pendingOpener.start; pendingOpener = null }
     if (prev && /^[ \t]+$/.test(gap) && only(t, isEmoji) && only(prev, isEmoji)) prev.end = t.end
-    else if (prev && !only(t, (c) => c === '&' || c === '-' || c === '*') && only(t, (c) => !LETTER.test(c) && !DIGIT.test(c) && !isEmoji(c)) && !(t.end - t.start === 1 && OPENERS.has(cps[t.start]))) prev.end = t.end
+    else if (prev && !only(t, (c) => c === '&' || c === '-' || c === '*') && !SIGNS.has(cps.slice(t.start, t.end).join('')) && only(t, (c) => !LETTER.test(c) && !DIGIT.test(c) && !isEmoji(c)) && !(t.end - t.start === 1 && OPENERS.has(cps[t.start]))) prev.end = t.end
     else if (only(t, (c) => OPENERS.has(c))) pendingOpener = t
     else out.push({ ...t })
   }
